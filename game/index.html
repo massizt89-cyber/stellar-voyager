@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STELLAR VOYAGER: 8 Planets, 3 Resources, 12 Discoveries, 1 Ship</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #04060f;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; color: #eaf2ff; }
+  #scene { position: fixed; inset: 0; display: block; }
+  .panel { position: fixed; z-index: 5; pointer-events: none; }
+
+  /* ---- top HUD bar ---- */
+  #hud-top { top: 0; left: 0; right: 0; display: flex; align-items: stretch; gap: 10px;
+    padding: 10px 14px; background: linear-gradient(180deg, rgba(3,8,24,.88), rgba(3,8,24,0)); }
+  .hud-title { font-size: 20px; font-weight: 800; letter-spacing: 2px; color: #ffd166;
+    text-shadow: 0 2px 10px rgba(0,0,0,.8); line-height: 1.05; white-space: nowrap; }
+  .hud-title small { display: block; font-size: 10px; letter-spacing: 3px; color: #8fd3ff; font-weight: 700; }
+  .stat { background: rgba(6,16,38,.78); border: 1px solid rgba(143,211,255,.35); border-radius: 10px;
+    padding: 6px 12px; min-width: 96px; box-shadow: 0 2px 12px rgba(0,0,0,.5); }
+  .stat .lbl { font-size: 10px; letter-spacing: 2px; color: #8fd3ff; font-weight: 700; }
+  .stat .val { font-size: 20px; font-weight: 800; line-height: 1.1; color: #fff; }
+  .stat .val em { font-style: normal; font-size: 12px; color: #9fb6d8; }
+  #fuel-bar-wrap { height: 8px; background: #0a2038; border-radius: 5px; margin-top: 4px; overflow: hidden; }
+  #fuel-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #ff9f1c, #ffd166); border-radius: 5px;
+    transition: width .2s linear; }
+  #fuel-bar.low { background: linear-gradient(90deg, #ef476f, #ff6b6b); }
+  .spacer { flex: 1; }
+
+  /* ---- minimap (star map) ---- */
+  #map-wrap { top: 74px; right: 14px; width: 208px; background: rgba(6,16,38,.78);
+    border: 1px solid rgba(143,211,255,.35); border-radius: 12px; padding: 8px; }
+  #map-wrap .lbl { font-size: 10px; letter-spacing: 2px; color: #8fd3ff; font-weight: 700; margin-bottom: 4px; }
+  #minimap { width: 192px; height: 192px; display: block; border-radius: 8px; background: #02040c; }
+  #map-hint { font-size: 10px; color: #9fb6d8; margin-top: 4px; line-height: 1.4; }
+
+  /* ---- discovery log ---- */
+  #log-wrap { left: 14px; bottom: 14px; width: 380px; max-width: 42vw; }
+  #log-wrap .lbl { font-size: 11px; letter-spacing: 2px; color: #ffd166; font-weight: 800;
+    text-shadow: 0 1px 6px #000; margin-bottom: 4px; }
+  #log { list-style: none; }
+  #log li { background: rgba(6,16,38,.82); border-left: 4px solid #ffd166; border-radius: 6px;
+    padding: 6px 10px; margin-top: 5px; font-size: 13px; line-height: 1.35; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+  #log li b { color: #ffd166; }
+  #log li .t { color: #8fd3ff; font-size: 11px; font-weight: 700; }
+  #log li.fresh { animation: pop .5s ease; border-left-color: #06d6a0; }
+  @keyframes pop { 0% { transform: scale(.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+  /* ---- centre toast + scan status ---- */
+  #toast { top: 22%; left: 50%; transform: translateX(-50%); text-align: center; width: 640px; max-width: 90vw; }
+  #toast h2 { font-size: 34px; letter-spacing: 2px; color: #ffd166; text-shadow: 0 0 24px rgba(255,209,102,.7), 0 2px 8px #000; }
+  #toast p { font-size: 16px; color: #eaf2ff; text-shadow: 0 2px 8px #000; margin-top: 4px; }
+  #toast.show { animation: toastin 3.4s ease forwards; }
+  @keyframes toastin { 0% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+    8% { opacity: 1; transform: translateX(-50%) translateY(0); }
+    82% { opacity: 1; } 100% { opacity: 0; } }
+  #scan-status { bottom: 86px; left: 50%; transform: translateX(-50%); font-size: 14px; font-weight: 700;
+    color: #8fd3ff; text-shadow: 0 2px 6px #000; background: rgba(6,16,38,.6); padding: 5px 14px; border-radius: 20px; }
+  #storm-warn { top: 118px; left: 50%; transform: translateX(-50%); font-size: 16px; font-weight: 800;
+    letter-spacing: 2px; color: #fff; text-shadow: 0 2px 6px #000; background: rgba(180,40,0,.82);
+    border: 1px solid #ff9f1c; padding: 7px 18px; border-radius: 10px; animation: stormpulse 1s ease-in-out infinite; }
+  @keyframes stormpulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
+  #workshop-btn { pointer-events: auto; cursor: pointer; align-self: center; font-size: 14px; font-weight: 800;
+    letter-spacing: 1px; color: #081226; background: linear-gradient(180deg, #ffd166, #ff9f1c);
+    border: none; border-radius: 10px; padding: 10px 16px; box-shadow: 0 2px 12px rgba(255,159,28,.4); white-space: nowrap; }
+  #workshop-btn:hover { filter: brightness(1.1); }
+  #workshop-btn span { color: #5a3a00; }
+  #workshop-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 6px; text-align: left; }
+  .up-card { background: rgba(10,26,54,.9); border: 1px solid rgba(143,211,255,.4); border-radius: 12px; padding: 12px 14px; }
+  .up-card.owned { border-color: #06d6a0; }
+  .up-name { font-size: 16px; font-weight: 800; color: #ffd166; letter-spacing: 1px; }
+  .up-desc { font-size: 13px; color: #c7d8ee; line-height: 1.4; margin: 4px 0 10px; min-height: 36px; }
+  .up-buy { pointer-events: auto; cursor: pointer; font-size: 14px; font-weight: 800; letter-spacing: 1px;
+    color: #081226; background: linear-gradient(180deg, #ffd166, #ff9f1c); border: none; border-radius: 8px;
+    padding: 8px 16px; }
+  .up-buy:hover:not(:disabled) { filter: brightness(1.1); }
+  .up-buy:disabled { background: #2a4a6a; color: #9fb6d8; cursor: default; }
+  .up-card.owned .up-buy:disabled { background: #0a5c40; color: #a7f3d0; }
+  #controls-hint { bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #c7d8ee;
+    text-shadow: 0 1px 5px #000; background: rgba(6,16,38,.55); padding: 6px 14px; border-radius: 20px; white-space: nowrap; }
+  #controls-hint b { color: #ffd166; }
+  #speedo { right: 14px; bottom: 14px; text-align: right; font-size: 13px; color: #c7d8ee; text-shadow: 0 1px 5px #000; }
+  #speedo b { font-size: 22px; color: #fff; }
+  #target-line { top: 74px; left: 14px; font-size: 14px; font-weight: 700; color: #eaf2ff;
+    text-shadow: 0 2px 6px #000; background: rgba(6,16,38,.6); padding: 7px 12px; border-radius: 10px; max-width: 340px; }
+  #target-line .dot { color: #06d6a0; }
+
+  /* ---- overlays ---- */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(4,10,28,.55), rgba(2,4,12,.92)); }
+  .card { width: 620px; max-width: 92vw; background: rgba(7,18,42,.92); border: 1px solid rgba(255,209,102,.5);
+    border-radius: 18px; padding: 30px 34px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.7); }
+  .card h1 { font-size: 38px; letter-spacing: 3px; color: #ffd166; line-height: 1.05; }
+  .card h1 span { display: block; font-size: 15px; letter-spacing: 4px; color: #8fd3ff; margin-top: 6px; }
+  .card p { font-size: 15px; line-height: 1.55; color: #dbe9ff; margin: 14px 0; text-align: left; }
+  .card p.center { text-align: center; }
+  .card .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; text-align: left;
+    font-size: 14px; margin: 12px 0 4px; }
+  .card .keys b { color: #ffd166; display: inline-block; min-width: 92px; }
+  .big-btn { pointer-events: auto; cursor: pointer; margin-top: 18px; font-size: 20px; font-weight: 800;
+    letter-spacing: 2px; color: #081226; background: linear-gradient(180deg, #ffd166, #ff9f1c);
+    border: none; border-radius: 12px; padding: 14px 42px; box-shadow: 0 6px 24px rgba(255,159,28,.45); }
+  .big-btn:hover { filter: brightness(1.1); }
+  .hidden { display: none !important; }
+  #end-stats { font-size: 16px; line-height: 1.9; text-align: center; }
+  #end-stats b { color: #ffd166; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="hud-top" class="panel">
+  <div class="hud-title">STELLAR<br>VOYAGER<small>8 PLANETS &middot; 12 DISCOVERIES &middot; 12 ANOMALIES &middot; 1 SHIP</small></div>
+  <div class="stat"><div class="lbl">FUEL</div><div class="val"><span id="fuel-val">100</span><em> / <span id="fuel-max">100</span></em></div><div id="fuel-bar-wrap"><div id="fuel-bar"></div></div></div>
+  <div class="stat"><div class="lbl">CREDITS</div><div class="val" id="credits-val">0</div></div>
+  <div class="stat"><div class="lbl">ARTIFACTS</div><div class="val"><span id="artifacts-val">0</span><em> / 4</em></div></div>
+  <div class="stat"><div class="lbl">DISCOVERIES</div><div class="val"><span id="disc-val">0</span><em> / 12</em></div></div>
+  <div class="stat"><div class="lbl">MISSION TIME</div><div class="val" id="time-val">00:00</div></div>
+  <div class="spacer"></div>
+  <button id="workshop-btn" title="Open the ship workshop [B]">&#128736; WORKSHOP <span>[B]</span></button>
+  <div class="stat"><div class="lbl">SCAN</div><div class="val" id="scan-val" style="font-size:15px;line-height:1.6;white-space:nowrap">READY</div></div>
+</div>
+
+<div id="target-line" class="panel"><span class="dot">&#9679;</span> <span id="target-text">Fly to a planet and press E to scan it.</span></div>
+
+<div id="map-wrap" class="panel">
+  <div class="lbl">STAR MAP &mdash; LIVE</div>
+  <canvas id="minimap" width="384" height="384"></canvas>
+  <div id="map-hint">Gold dots = undiscovered sites. Green = found. Press M for full map view.</div>
+</div>
+
+<div id="log-wrap" class="panel">
+  <div class="lbl">DISCOVERY LOG</div>
+  <ul id="log"></ul>
+</div>
+
+<div id="toast" class="panel"></div>
+<div id="storm-warn" class="panel hidden">&#9888; SOLAR STORM &mdash; FUEL DRAINING &#9888;</div>
+<div id="scan-status" class="panel">Press E to scan nearby space</div>
+<div id="controls-hint" class="panel"><b>W/S</b> thrust &middot; <b>A/D</b> steer &middot; <b>E</b> scan &middot; <b>B</b> workshop &middot; <b>M</b> star map &middot; drag mouse to look &middot; wheel to zoom</div>
+<div id="speedo" class="panel">SPEED<br><b id="speed-val">0</b> u/s</div>
+
+<div id="start-overlay" class="overlay">
+  <div class="card">
+    <h1>STELLAR VOYAGER<span>12 ANOMALIES REWRITE THE MISSION &middot; 8 PLANETS &middot; 6 UPGRADES &middot; 1 SHIP</span></h1>
+    <p>Captain, the Stellar fleet has lost contact with twelve wonders scattered across
+    eight planets and four drifting ruins. Your ship, the <b>KM Samudra</b>, is the only one
+    left that can reach them. Fly between the planets, scan what you find, and mind your
+    fuel &mdash; the outer worlds pay the most, but the journey there costs the most.
+    A <b>solar storm front</b> drifts across the system and drains your tanks &mdash; and
+    the <b>anomalies</b> out here don't just sit there: each one rewrites the mission.</p>
+    <div class="keys">
+      <div><b>W / &uarr;</b> thrust</div><div><b>S / &darr;</b> brake</div>
+      <div><b>A / D</b> steer ship</div><div><b>E</b> scan (costs 3 fuel)</div>
+      <div><b>B</b> ship workshop</div><div><b>M</b> star-map view</div>
+      <div><b>Mouse drag</b> orbit camera</div><div><b>Wheel</b> zoom</div>
+    </div>
+    <p class="center">Find all <b>12 discoveries</b> to complete the mission. Run out of fuel and the
+    voyage ends in the dark.</p>
+    <button id="launch-btn" class="big-btn">LAUNCH MISSION</button>
+  </div>
+</div>
+
+<div id="workshop-overlay" class="overlay hidden">
+  <div class="card" style="width:780px">
+    <h1>SHIP WORKSHOP<span>MISSION PAUSED &middot; UPGRADES LAST THE WHOLE RUN</span></h1>
+    <p class="center">Spend credits on permanent upgrades. Credits: <b id="workshop-credits">0</b></p>
+    <div id="workshop-cards"></div>
+    <button id="workshop-close" class="big-btn">BACK TO THE MISSION [B]</button>
+  </div>
+</div>
+
+<div id="end-overlay" class="overlay hidden">
+  <div class="card">
+    <h1 id="end-title">MISSION COMPLETE</h1>
+    <p id="end-story" class="center"></p>
+    <div id="end-stats"></div>
+    <button id="restart-btn" class="big-btn">FLY AGAIN</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
